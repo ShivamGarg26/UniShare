@@ -1,0 +1,12 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Run UniShare (Console)",
+            "request": "launch",
+            "mainClass": "member3_platform.Main",
+            "console": "integratedTerminal"
+        }
+    ]
+}
