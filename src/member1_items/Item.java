@@ -1,16 +1,31 @@
 package member1_items;
 
-public abstract class Item {
-    private int id;
-    private String title;
-    private ItemCategory category;
+import java.time.LocalDate;
+import java.util.Objects;
+
+public abstract class Item implements Comparable<Item> {
+    private final int id;
+    private final String title;
+    private final ItemCategory category;
+    private final String ownerUsername;
+    private final LocalDate listedDate;
     private ItemStatus status;
 
     public Item(int id, String title, ItemCategory category) {
+        this(id, title, category, "campus", ItemStatus.AVAILABLE, LocalDate.now());
+    }
+
+    public Item(int id, String title, ItemCategory category, String ownerUsername,
+                ItemStatus status, LocalDate listedDate) {
+        if (id <= 0 || title == null || title.trim().isEmpty() || category == null) {
+            throw new IllegalArgumentException("Valid item ID, title, and category are required.");
+        }
         this.id = id;
-        this.title = title;
+        this.title = title.trim();
         this.category = category;
-        this.status = ItemStatus.AVAILABLE;
+        this.ownerUsername = (ownerUsername == null || ownerUsername.trim().isEmpty()) ? "campus" : ownerUsername.trim();
+        this.status = status == null ? ItemStatus.AVAILABLE : status;
+        this.listedDate = listedDate == null ? LocalDate.now() : listedDate;
     }
 
     public abstract String getItemType();
@@ -20,12 +35,25 @@ public abstract class Item {
     public int getId() { return id; }
     public String getTitle() { return title; }
     public ItemCategory getCategory() { return category; }
+    public String getOwnerUsername() { return ownerUsername; }
     public ItemStatus getStatus() { return status; }
-    public void setStatus(ItemStatus status) { this.status = status; }
+    public void setStatus(ItemStatus status) { if (status != null) this.status = status; }
+    public LocalDate getListedDate() { return listedDate; }
+
+    @Override
+    public int compareTo(Item other) { return Integer.compare(this.id, other.id); }
+
+    @Override
+    public boolean equals(Object obj) { return this == obj || (obj instanceof Item o && this.id == o.id); }
+
+    @Override
+    public int hashCode() { return Objects.hash(id); }
 
     @Override
     public String toString() {
-        return "[" + id + "] " + title + " | " + getItemType() + " | Category: " + category +
-                " | Status: " + status + " | " + getDetails();
+        return new StringBuilder("[").append(id).append("] ").append(title)
+                .append(" | ").append(getItemType()).append(" | ").append(category)
+                .append(" | ").append(status).append(" | Owner: ").append(ownerUsername)
+                .append(" | ").append(getDetails()).toString();
     }
 }
