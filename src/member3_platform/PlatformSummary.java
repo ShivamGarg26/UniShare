@@ -1,35 +1,48 @@
 package member3_platform;
 
-import member1_items.DonationItem;
-import member1_items.Item;
-import member1_items.ItemStatus;
-import member1_items.LendItem;
-import java.util.List;
+import member1_items.*;
+import member2_borrowing.BorrowManager;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
 
 public class PlatformSummary {
+    private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     public static void printSummary(List<Item> items, int totalReviews, int totalReports) {
-        int total = items.size();
-        int available = 0;
-        int lendCount = 0;
-        int donateCount = 0;
+        System.out.println(buildSummaryReport(items, null, totalReviews, totalReports, 0));
+    }
 
-        for (Item item : items) {
-            if (item.getStatus() == ItemStatus.AVAILABLE) {
-                available++;
-            }
-            if (item instanceof LendItem) {
-                lendCount++;
-            } else if (item instanceof DonationItem) {
-                donateCount++;
-            }
+    public static String buildSummaryReport(List<Item> items, BorrowManager borrowManager,
+                                            int totalReviews, int totalReports, int totalFeedback) {
+        Map<Boolean, List<Item>> byType = items.stream().collect(Collectors.partitioningBy(LendItem.class::isInstance));
+        long avail = items.stream().filter(i -> i.getStatus() == ItemStatus.AVAILABLE).count();
+        long req = items.stream().filter(i -> i.getStatus() == ItemStatus.REQUESTED).count();
+        long bor = items.stream().filter(i -> i.getStatus() == ItemStatus.BORROWED).count();
+
+        Map<ItemCategory, Long> catMap = items.stream()
+                .collect(Collectors.groupingBy(Item::getCategory, TreeMap::new, Collectors.counting()));
+        DoubleSummaryStatistics rateStats = byType.getOrDefault(true, List.of()).stream()
+                .map(LendItem.class::cast).collect(Collectors.summarizingDouble(LendItem::getDailyRate));
+        String cats = catMap.entrySet().stream().map(e -> e.getKey().name() + "=" + e.getValue()).collect(Collectors.joining(", "));
+
+        StringBuilder sb = new StringBuilder("\n--- Campus Platform Analytics ---\n");
+        sb.append("Generated : ").append(LocalDateTime.now().format(FMT)).append('\n');
+        sb.append(String.format("Items     : %d (Avail:%d, Req:%d, Bor:%d) | Lend/Donate: %d/%d%n",
+                items.size(), avail, req, bor, byType.getOrDefault(true, List.of()).size(), byType.getOrDefault(false, List.of()).size()));
+        sb.append("Categories: ").append(cats.isEmpty() ? "None" : cats).append('\n');
+        if (rateStats.getCount() > 0) {
+            sb.append(String.format("Rates     : Min=Rs.%.2f | Avg=Rs.%.2f | Max=Rs.%.2f%n",
+                    rateStats.getMin(), rateStats.getAverage(), rateStats.getMax()));
         }
-
-        System.out.println("\n--- Campus Platform Summary ---");
-        System.out.println("Total Catalog Items: " + total);
-        System.out.println("Available for Borrowing: " + available);
-        System.out.println("Lend Items (Rental): " + lendCount);
-        System.out.println("Donation Items (Free): " + donateCount);
-        System.out.println("Total Student Reviews: " + totalReviews);
-        System.out.println("Reported Issues: " + totalReports);
+        if (borrowManager != null) {
+            sb.append("Requests  : ").append(borrowManager.getAllRequests().size()).append(" ").append(borrowManager.getRequestCountsByStatus()).append('\n');
+            sb.append(String.format("Revenue   : Rs.%.2f | Late Fees: Rs.%.2f%n",
+                    borrowManager.calculateTotalRentalRevenue(), borrowManager.calculateTotalLateFees()));
+        }
+        sb.append("Community : Reviews=").append(totalReviews).append(", Issues=").append(totalReports).append(", Feedback=").append(totalFeedback);
+        return sb.toString();
     }
 }
