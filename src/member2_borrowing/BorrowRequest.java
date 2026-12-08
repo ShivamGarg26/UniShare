@@ -1,35 +1,65 @@
 package member2_borrowing;
 
-public class BorrowRequest {
-    private int requestId;
-    private int itemId;
-    private String itemTitle;
-    private int borrowDays;
+import java.time.LocalDate;
+
+public class BorrowRequest implements Comparable<BorrowRequest> {
+    private final int requestId;
+    private final int itemId;
+    private final String itemTitle;
+    private final String borrowerName;
+    private final int borrowDays;
+    private final LocalDate requestDate;
+    private final LocalDate dueDate;
     private RequestStatus status;
     private double lateFee;
 
     public BorrowRequest(int requestId, int itemId, String itemTitle, int borrowDays) {
+        this(requestId, itemId, itemTitle, "Campus Student", borrowDays);
+    }
+
+    public BorrowRequest(int requestId, int itemId, String itemTitle, String borrowerName, int borrowDays) {
+        this(requestId, itemId, itemTitle, borrowerName, borrowDays,
+                LocalDate.now(), LocalDate.now().plusDays(Math.max(1, borrowDays)), RequestStatus.PENDING, 0.0);
+    }
+
+    public BorrowRequest(int requestId, int itemId, String itemTitle, String borrowerName, int borrowDays,
+                         LocalDate requestDate, LocalDate dueDate, RequestStatus status, double lateFee) {
         this.requestId = requestId;
         this.itemId = itemId;
         this.itemTitle = itemTitle;
+        this.borrowerName = (borrowerName == null || borrowerName.trim().isEmpty()) ? "Campus Student" : borrowerName.trim();
         this.borrowDays = borrowDays;
-        this.status = RequestStatus.PENDING;
-        this.lateFee = 0.0;
+        this.requestDate = requestDate == null ? LocalDate.now() : requestDate;
+        this.dueDate = dueDate == null ? this.requestDate.plusDays(Math.max(1, borrowDays)) : dueDate;
+        this.status = status == null ? RequestStatus.PENDING : status;
+        this.lateFee = Math.max(0.0, lateFee);
     }
 
     public int getRequestId() { return requestId; }
     public int getItemId() { return itemId; }
     public String getItemTitle() { return itemTitle; }
+    public String getBorrowerName() { return borrowerName; }
     public int getBorrowDays() { return borrowDays; }
+    public LocalDate getRequestDate() { return requestDate; }
+    public LocalDate getDueDate() { return dueDate; }
     public RequestStatus getStatus() { return status; }
     public void setStatus(RequestStatus status) { this.status = status; }
     public double getLateFee() { return lateFee; }
     public void setLateFee(double lateFee) { this.lateFee = lateFee; }
+    public boolean isOverdue() { return status == RequestStatus.APPROVED && LocalDate.now().isAfter(dueDate); }
+
+    @Override
+    public int compareTo(BorrowRequest other) {
+        int cmp = this.dueDate.compareTo(other.dueDate);
+        return cmp != 0 ? cmp : Integer.compare(this.requestId, other.requestId);
+    }
 
     @Override
     public String toString() {
-        return "Request #" + requestId + " | Item: " + itemTitle +
-                " | Duration: " + borrowDays + " days | Status: " + status +
-                (lateFee > 0 ? " | Late Fee: Rs." + lateFee : "");
+        String base = String.format("Request #%d | Item #%d (%s) | %s | %d days | Due: %s | %s",
+                requestId, itemId, itemTitle, borrowerName, borrowDays, dueDate, status);
+        if (isOverdue()) base += " [OVERDUE]";
+        if (lateFee > 0) base += String.format(" | Late Fee: Rs.%.2f", lateFee);
+        return base;
     }
 }
