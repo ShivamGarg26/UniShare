@@ -1,11 +1,23 @@
 package member2_borrowing;
 
+import java.util.LinkedList;
+import java.util.Queue;
+
+/**
+ * Bounded producer-consumer buffer using wait() and notifyAll().
+ */
 public class NotificationBuffer {
-    private String message;
-    private boolean hasMessage = false;
+    private final Queue<String> queue = new LinkedList<>();
+    private final int capacity;
+    private boolean closed = false;
+
+    public NotificationBuffer() { this(16); }
+
+    public NotificationBuffer(int capacity) { this.capacity = Math.max(1, capacity); }
 
     public synchronized void sendNotification(String msg) {
-        while (hasMessage) {
+        if (msg == null || closed) return;
+        while (queue.size() >= capacity && !closed) {
             try {
                 wait();
             } catch (InterruptedException e) {
@@ -13,13 +25,13 @@ public class NotificationBuffer {
                 return;
             }
         }
-        this.message = msg;
-        this.hasMessage = true;
-        notify();
+        if (closed) return;
+        queue.offer(msg);
+        notifyAll();
     }
 
     public synchronized String receiveNotification() {
-        while (!hasMessage) {
+        while (queue.isEmpty() && !closed) {
             try {
                 wait();
             } catch (InterruptedException e) {
@@ -27,9 +39,16 @@ public class NotificationBuffer {
                 return null;
             }
         }
-        String received = this.message;
-        this.hasMessage = false;
-        notify();
+        if (queue.isEmpty()) return null;
+        String received = queue.poll();
+        notifyAll();
         return received;
     }
+
+    public synchronized void close() {
+        closed = true;
+        notifyAll();
+    }
+
+    public synchronized boolean isClosed() { return closed; }
 }
