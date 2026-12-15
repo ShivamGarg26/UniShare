@@ -7,6 +7,14 @@
             "request": "launch",
             "mainClass": "member3_platform.Main",
             "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run UniShare Tests",
+            "request": "launch",
+            "mainClass": "tests.UniShareTestSuite",
+            "vmArgs": "-ea",
+            "console": "integratedTerminal"
         }
     ]
 }

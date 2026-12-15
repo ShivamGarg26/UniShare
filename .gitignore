@@ -1,2 +1,5 @@
 bin/
 *.class
+data/
+lib/*.jar
+config/db.properties
