@@ -12,7 +12,7 @@ public class SportsItem extends LendItem {
     public SportsItem(int id, String title, String ownerUsername, double dailyRate, double deposit,
                       String sportType, ItemStatus status, LocalDate listedDate) {
         super(id, title, ItemCategory.SPORTS, ownerUsername, dailyRate, deposit, status, listedDate);
-        this.sportType = (sportType == null || sportType.trim().isEmpty()) ? "General Sport" : sportType.trim();
+        this.sportType = normalizeText(sportType, "General Sport", 150, "Sport type");
     }
 
     public String getSportType() { return sportType; }

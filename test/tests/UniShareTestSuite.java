@@ -7,7 +7,7 @@ import member3_platform.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
+import java.sql.*;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +25,7 @@ public class UniShareTestSuite {
             testMember1ItemsAndJdbc(tempDir);
             testMember2Borrowing(tempDir);
             testMember3PlatformAndLogin(tempDir);
+            testPlatformIntegrationAndDao(tempDir);
             System.out.println("\nALL TESTS PASSED (" + passed + " test cases verified).");
         } finally {
             deleteDirectory(tempDir);
@@ -81,6 +82,10 @@ public class UniShareTestSuite {
         Map<ItemCategory, Long> counts = catalog.getCategoryCounts();
         check(counts.get(ItemCategory.TEXTBOOKS) == 1L && counts.get(ItemCategory.LAB) == 1L, "Grouping mismatch");
         check(catalog.getSortedById().get(0).getId() == 1, "Comparable ID sort failed");
+        check(catalog.filterItems(i -> i instanceof LendItem).size() == 3, "Predicate filterItems failed");
+        check(catalog.findOptionalById(2).isPresent(), "findOptionalById failed");
+        check(catalog.getRentalRateStats().getCount() == 3, "Rental rate stats failed");
+        check(catalog.getActiveCategories().size() == 5, "Active categories TreeSet failed");
         check(catalog.runAuditTask().contains("Total=5"), "ExecutorService audit Future failed");
         pass("Member 1: Streams, Comparable & Callable audit");
 
@@ -93,13 +98,16 @@ public class UniShareTestSuite {
         check(reloaded.findById(1).getTitle().equals("CLRS Algorithms, 4th Ed"), "CSV comma escaping failed");
         pass("Member 1: CSV persistence round-trip");
 
-        JdbcConnection missingJdbc = new JdbcConnection(tempDir.resolve("missing.properties").toString());
-        check(!missingJdbc.isEnabled(), "Missing config should default to CSV mode");
+        JdbcConnection disabledJdbc = new JdbcConnection("", "", "");
+        check(!disabledJdbc.isEnabled(), "Blank JDBC URL should default to CSV mode");
+        check(disabledJdbc.inspectConnection().startsWith("JDBC Disabled"), "Disabled status mismatch");
+
+        JdbcConnection unreachableJdbc = new JdbcConnection("jdbc:mysql://localhost:3306/unishare_db", "root", "wrong_pass_test");
+        check(unreachableJdbc.inspectConnection().startsWith("CSV Fallback"), "Bad credentials should fall back to CSV");
 
         JdbcConnection liveJdbc = new JdbcConnection();
-        if (liveJdbc.isEnabled()) {
-            String status = liveJdbc.inspectConnection();
-            check(status.startsWith("Connected to"), "Live JDBC connection failed: " + status);
+        String status = liveJdbc.inspectConnection();
+        if (status.startsWith("Connected to")) {
             try (Connection conn = liveJdbc.getConnection()) {
                 ItemDao dao = new ItemDao();
                 dao.createTableIfNotExists(conn);
@@ -107,6 +115,7 @@ public class UniShareTestSuite {
             }
             pass("Member 1: Live MySQL JdbcConnection & ItemDao ResultSetMetaData");
         } else {
+            check(status.startsWith("CSV Fallback"), "Unexpected JDBC fallback status: " + status);
             pass("Member 1: JdbcConnection graceful fallback");
         }
     }
@@ -165,6 +174,7 @@ public class UniShareTestSuite {
         OverdueMonitorThread monitor = new OverdueMonitorThread(manager);
         monitor.scanOnce();
         check(monitor.getOverdueCount() == 1, "OverdueMonitorThread should detect 1 overdue request");
+        check(monitor.getLastScanSummary().contains("Overdue: 1"), "OverdueMonitorThread summary mismatch");
         check(manager.runParallelSettlementReport().contains("Rental Revenue: Rs.200.00"), "Parallel settlement failed");
         pass("Member 2: wait/notifyAll dispatcher, OverdueMonitor & ExecutorService");
 
@@ -173,6 +183,15 @@ public class UniShareTestSuite {
         BorrowManager reloaded = new BorrowManager();
         check(storage.loadAll(reloaded) == manager.getAllRequests().size(), "Reloaded request count mismatch");
         check(reloaded.getRentalTransactions().size() == 1, "Reloaded RentalTransaction count mismatch");
+
+        RequestQueue rq = new RequestQueue();
+        rq.enqueue(new BorrowRequest(1, 1, "A", 10));
+        rq.enqueue(new BorrowRequest(2, 2, "B", 2));
+        check(rq.size() == 2 && !rq.isEmpty() && rq.peek().getRequestId() == 1, "RequestQueue FIFO failed");
+        check(rq.getPrioritizedByDueDate().get(0).getRequestId() == 2 && rq.dequeue().getRequestId() == 1, "RequestQueue PriorityQueue failed");
+        TransactionLedger<RentalTransaction> ledger = new TransactionLedger<>();
+        ledger.record(new RentalTransaction(1, 1, 20.0, 5));
+        check(ledger.size() == 1 && ledger.filter(t -> t.getTotalRentalCost() == 100.0).size() == 1, "TransactionLedger filter failed");
         pass("Member 2: CSV persistence round-trip");
 
         dispatcher.stopDispatcher();
@@ -212,9 +231,11 @@ public class UniShareTestSuite {
 
         reviews.addReviewValidated(1, 5, "Great, very helpful!");
         reviews.addReviewValidated(1, 3, "Okay");
+        check(reviews.getReviewsForItem(1).size() == 2, "getReviewsForItem failed");
         check(reviews.getAverageRatingForItem(1).orElse(0) == 4.0, "Average rating failed");
         check(reviews.getRecentReviewsFirst().get(0).getRating() == 3, "ListIterator reverse failed");
         issues.createReportValidated(1, IssueType.DAMAGED, "Cover torn");
+        check(issues.getReportsByType(IssueType.DAMAGED).size() == 1, "getReportsByType failed");
         feedback.addFeedbackValidated("Smooth workflow!");
 
         List<Item> items = List.of(
@@ -253,6 +274,150 @@ public class UniShareTestSuite {
         storage.startAutoSave(() -> {});
         storage.stopAutoSave();
         pass("Member 3: PlatformStorage CSV/TXT & ScheduledExecutorService lifecycle");
+    }
+
+    private static void testPlatformIntegrationAndDao(Path tempDir) throws Exception {
+        Path svcDir = tempDir.resolve("svc_data");
+        PlatformService svc = new PlatformService(new JdbcConnection("", "", ""), svcDir.toString());
+        svc.start();
+        try {
+            svc.getAuthManager().login("shivam", "pass123");
+            Item owned = svc.addItem(true, "Shivam Calc", ItemCategory.ELECTRONICS, 15.0, 100.0, "1Y");
+
+            boolean selfBorrowBlocked = false;
+            try { svc.borrowItem(owned.getId(), 3); }
+            catch (BorrowException e) { selfBorrowBlocked = true; }
+            check(selfBorrowBlocked, "Owner must not borrow their own item");
+
+            boolean longTitleBlocked = false;
+            try { svc.addItem(true, "T".repeat(151), ItemCategory.TEXTBOOKS, 10.0, 50.0, "Author"); }
+            catch (InvalidItemException e) { longTitleBlocked = true; }
+            check(longTitleBlocked, "Title > 150 chars must throw InvalidItemException");
+
+            boolean longCommentBlocked = false;
+            try { svc.getReviewManager().addReviewValidated(1, 5, "C".repeat(301)); }
+            catch (PlatformException e) { longCommentBlocked = true; }
+            check(longCommentBlocked, "Review > 300 chars must throw PlatformException");
+
+            svc.getAuthManager().login("rahi", "pass123");
+            BorrowRequest req = svc.borrowItem(owned.getId(), 5);
+            check("rahi".equals(req.getBorrowerName()), "BorrowRequest should store borrower username");
+
+            boolean nonAdminApproveBlocked = false;
+            try { svc.processRequest(req.getRequestId(), true); }
+            catch (BorrowException e) { nonAdminApproveBlocked = true; }
+            check(nonAdminApproveBlocked, "Student must not approve borrow requests");
+
+            svc.getAuthManager().login("admin", "admin123");
+            svc.processRequest(req.getRequestId(), true);
+
+            svc.getAuthManager().login("leeladhar", "pass123");
+            boolean thirdPartyReturnBlocked = false;
+            try { svc.returnBorrow(req.getRequestId(), 0); }
+            catch (BorrowException e) { thirdPartyReturnBlocked = true; }
+            check(thirdPartyReturnBlocked, "Unrelated user must not return another user's borrow");
+
+            svc.getAuthManager().login("rahi", "pass123");
+            svc.returnBorrow(req.getRequestId(), 0);
+
+            svc.getAuthManager().login("shivam", "pass123");
+            svc.removeItem(owned.getId());
+            check(svc.getBorrowManager().findRequestOptional(req.getRequestId()).isEmpty(),
+                    "Removing item should clean up its historical borrow requests");
+            check(svc.getBorrowManager().getRentalTransactions().stream()
+                    .noneMatch(tx -> tx.getRequestId() == req.getRequestId()),
+                    "Removing item should clean up its transactions");
+        } finally {
+            svc.shutdown();
+        }
+        pass("Integration: Access control, SQL length bounds & item-delete cascade cleanup");
+
+        // Verify partial CSV reload does not duplicate existing reviews/issues/feedback
+        Path partialDir = tempDir.resolve("partial_data");
+        PlatformStorage seedReviews = new PlatformStorage(
+                partialDir.resolve("users.csv").toString(),
+                partialDir.resolve("reviews.csv").toString(),
+                partialDir.resolve("issues.csv").toString(),
+                partialDir.resolve("feedback.csv").toString());
+        AuthManager a = new AuthManager(); a.seedDefaultUsers();
+        ReviewManager rm = new ReviewManager(); rm.addReview(new Review(1, 4, "Existing review"));
+        IssueManager im = new IssueManager(); im.addReport(new IssueReport(1, 1, IssueType.OTHER, "Existing issue"));
+        FeedbackManager fm = new FeedbackManager(); fm.addFeedback("Existing feedback");
+        seedReviews.saveAll(a, rm, im, fm);
+
+        PlatformService partialSvc = new PlatformService(new JdbcConnection("", "", ""), partialDir.toString());
+        partialSvc.start();
+        try {
+            check(partialSvc.getCatalog().getAllItems().size() == 6, "Missing items.csv should seed 6 defaults");
+            check(partialSvc.getReviewManager().getAllReviews().size() == 1, "Existing reviews.csv must not duplicate");
+            check(partialSvc.getIssueManager().getAllReports().size() == 1, "Existing issues.csv must not duplicate");
+            check(partialSvc.getFeedbackManager().getAllFeedback().size() == 1, "Existing feedback.csv must not duplicate");
+        } finally {
+            partialSvc.shutdown();
+        }
+        pass("Integration: Partial CSV reload preserves existing community data");
+
+        // Live isolated MySQL CRUD, transaction rollback, and PlatformService sync test (when MySQL is reachable)
+        String testDbUrl = "jdbc:mysql://localhost:3306/unishare_test_db?createDatabaseIfNotExist=true";
+        JdbcConnection testJdbc = new JdbcConnection(testDbUrl, JdbcConnection.USERNAME, JdbcConnection.PASSWORD);
+        if (testJdbc.inspectConnection().startsWith("Connected to")) {
+            Path dbCsvDir = tempDir.resolve("db_csv");
+            try {
+                try (Connection conn = testJdbc.getConnection()) {
+                    ItemDao itemDao = new ItemDao();
+                    BorrowDao borrowDao = new BorrowDao();
+                    itemDao.createTableIfNotExists(conn);
+                    borrowDao.createTablesIfNotExists(conn);
+
+                    TextbookItem t = new TextbookItem(1, "Test Book", "shivam", 12.0, 100.0, "Author", ItemStatus.AVAILABLE, LocalDate.now());
+                    itemDao.upsertItem(conn, t);
+                    check(itemDao.findAll(conn).size() == 1, "ItemDao findAll mismatch");
+
+                    BorrowRequest br = new BorrowRequest(101, 1, "Test Book", "rahi", 5);
+                    borrowDao.updateBorrowAndItemStatusAtomic(conn, br, ItemStatus.REQUESTED);
+                    check(borrowDao.findAllRequests(conn).size() == 1, "BorrowDao atomic commit failed");
+
+                    boolean rollbackTriggered = false;
+                    try {
+                        borrowDao.updateBorrowAndItemStatusAtomic(conn,
+                                new BorrowRequest(102, 9999, "Missing", "rahi", 2), ItemStatus.REQUESTED);
+                    } catch (SQLException e) {
+                        rollbackTriggered = true;
+                    }
+                    check(rollbackTriggered, "FK constraint should trigger rollback");
+                    check(borrowDao.findAllRequests(conn).size() == 1, "Rollback should preserve prior rows");
+
+                    itemDao.deleteById(conn, 1);
+                    check(itemDao.findAll(conn).isEmpty(), "ItemDao deleteById failed");
+                    check(borrowDao.findAllRequests(conn).isEmpty(), "FK cascade delete should clear borrow_requests");
+                }
+
+                PlatformService dbSvc = new PlatformService(testJdbc, dbCsvDir.toString());
+                dbSvc.start();
+                try {
+                    dbSvc.getAuthManager().login("admin", "admin123");
+                    dbSvc.getReviewManager().addReviewValidated(1, 5, "Offline sync test review");
+                    check("Synced to MySQL (6 items)".equals(dbSvc.syncAllToDatabase()), "syncAllToDatabase failed");
+                    dbSvc.syncAllToDatabase(); // second call must not duplicate reviews
+                } finally {
+                    dbSvc.shutdown();
+                }
+
+                PlatformService reloadSvc = new PlatformService(testJdbc, dbCsvDir.toString());
+                reloadSvc.start();
+                try {
+                    check(reloadSvc.getReviewManager().getAllReviews().size() == 2,
+                            "Offline review sync should persist once without duplicates");
+                } finally {
+                    reloadSvc.shutdown();
+                }
+                pass("Integration: Live MySQL ItemDao/BorrowDao CRUD, FK cascade, rollback & review sync");
+            } finally {
+                try (Connection conn = testJdbc.getConnection(); Statement st = conn.createStatement()) {
+                    st.execute("DROP DATABASE IF EXISTS unishare_test_db");
+                } catch (SQLException ignored) {}
+            }
+        }
     }
 
     private static void deleteDirectory(Path dir) throws IOException {

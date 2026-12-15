@@ -12,7 +12,7 @@ public class StationeryItem extends DonationItem {
     public StationeryItem(int id, String title, String ownerUsername, String pickupLocation, String condition,
                           ItemStatus status, LocalDate listedDate) {
         super(id, title, ItemCategory.STATIONERY, ownerUsername, pickupLocation, status, listedDate);
-        this.condition = (condition == null || condition.trim().isEmpty()) ? "Good" : condition.trim();
+        this.condition = normalizeText(condition, "Good", 150, "Condition");
     }
 
     public String getCondition() { return condition; }

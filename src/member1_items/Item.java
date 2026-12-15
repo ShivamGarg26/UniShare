@@ -20,12 +20,24 @@ public abstract class Item implements Comparable<Item> {
         if (id <= 0 || title == null || title.trim().isEmpty() || category == null) {
             throw new IllegalArgumentException("Valid item ID, title, and category are required.");
         }
+        String trimmedTitle = title.trim();
+        if (trimmedTitle.length() > 150) {
+            throw new IllegalArgumentException("Title must be at most 150 characters.");
+        }
         this.id = id;
-        this.title = title.trim();
+        this.title = trimmedTitle;
         this.category = category;
-        this.ownerUsername = (ownerUsername == null || ownerUsername.trim().isEmpty()) ? "campus" : ownerUsername.trim();
+        this.ownerUsername = normalizeText(ownerUsername, "campus", 60, "Owner username");
         this.status = status == null ? ItemStatus.AVAILABLE : status;
         this.listedDate = listedDate == null ? LocalDate.now() : listedDate;
+    }
+
+    protected static String normalizeText(String value, String fallback, int maxLen, String fieldName) {
+        String resolved = (value == null || value.trim().isEmpty()) ? fallback : value.trim();
+        if (resolved.length() > maxLen) {
+            throw new IllegalArgumentException(fieldName + " must be at most " + maxLen + " characters.");
+        }
+        return resolved;
     }
 
     public abstract String getItemType();

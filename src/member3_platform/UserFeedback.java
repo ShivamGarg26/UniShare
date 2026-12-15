@@ -16,9 +16,11 @@ public class UserFeedback {
     public UserFeedback(int id, String feedbackText, LocalDateTime submittedAt) {
         if (id <= 0) throw new IllegalArgumentException("Feedback ID must be positive.");
         if (feedbackText == null || feedbackText.trim().isEmpty()) throw new IllegalArgumentException("Feedback text cannot be empty.");
+        String trimmed = feedbackText.trim();
+        if (trimmed.length() > 300) throw new IllegalArgumentException("Feedback text must be at most 300 characters.");
         this.id = id;
-        this.feedbackText = feedbackText.trim();
-        this.submittedAt = submittedAt == null ? LocalDateTime.now() : submittedAt;
+        this.feedbackText = trimmed;
+        this.submittedAt = (submittedAt == null ? LocalDateTime.now() : submittedAt).withNano(0);
     }
 
     public int getId() { return id; }

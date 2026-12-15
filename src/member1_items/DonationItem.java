@@ -15,7 +15,7 @@ public class DonationItem extends Item implements Donatable {
         if (pickupLocation == null || pickupLocation.trim().isEmpty()) {
             throw new IllegalArgumentException("Pickup location cannot be empty.");
         }
-        this.pickupLocation = pickupLocation.trim();
+        this.pickupLocation = normalizeText(pickupLocation, "", 150, "Pickup location");
     }
 
     @Override

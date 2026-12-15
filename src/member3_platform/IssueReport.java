@@ -19,11 +19,13 @@ public class IssueReport {
         if (reportId <= 0 || itemId <= 0) throw new IllegalArgumentException("Report ID and Item ID must be positive.");
         if (issueType == null) throw new IllegalArgumentException("Issue type cannot be null.");
         if (description == null || description.trim().isEmpty()) throw new IllegalArgumentException("Description cannot be empty.");
+        String trimmed = description.trim();
+        if (trimmed.length() > 300) throw new IllegalArgumentException("Description must be at most 300 characters.");
         this.reportId = reportId;
         this.itemId = itemId;
         this.issueType = issueType;
-        this.description = description.trim();
-        this.reportedAt = reportedAt == null ? LocalDateTime.now() : reportedAt;
+        this.description = trimmed;
+        this.reportedAt = (reportedAt == null ? LocalDateTime.now() : reportedAt).withNano(0);
     }
 
     public int getReportId() { return reportId; }

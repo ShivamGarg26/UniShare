@@ -11,10 +11,6 @@ import java.util.stream.Collectors;
 public class PlatformSummary {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    public static void printSummary(List<Item> items, int totalReviews, int totalReports) {
-        System.out.println(buildSummaryReport(items, null, totalReviews, totalReports, 0));
-    }
-
     public static String buildSummaryReport(List<Item> items, BorrowManager borrowManager,
                                             int totalReviews, int totalReports, int totalFeedback) {
         Map<Boolean, List<Item>> byType = items.stream().collect(Collectors.partitioningBy(LendItem.class::isInstance));

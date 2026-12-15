@@ -18,13 +18,15 @@ public class BorrowDao {
                     CREATE TABLE IF NOT EXISTS borrow_requests (
                         request_id INT PRIMARY KEY, item_id INT NOT NULL, item_title VARCHAR(150) NOT NULL,
                         borrower_name VARCHAR(100) NOT NULL, borrow_days INT NOT NULL, request_date DATE NOT NULL,
-                        due_date DATE NOT NULL, status VARCHAR(20) NOT NULL, late_fee DOUBLE NOT NULL DEFAULT 0
+                        due_date DATE NOT NULL, status VARCHAR(20) NOT NULL, late_fee DOUBLE NOT NULL DEFAULT 0,
+                        CONSTRAINT fk_borrow_item FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE
                     )""");
             st.execute("""
                     CREATE TABLE IF NOT EXISTS transactions (
                         tx_id INT PRIMARY KEY, tx_type VARCHAR(20) NOT NULL, request_id INT NOT NULL,
                         daily_rate DOUBLE NOT NULL DEFAULT 0, days INT NOT NULL DEFAULT 0,
-                        total_cost DOUBLE NOT NULL DEFAULT 0, pickup_location VARCHAR(150), tx_date DATE NOT NULL
+                        total_cost DOUBLE NOT NULL DEFAULT 0, pickup_location VARCHAR(150), tx_date DATE NOT NULL,
+                        CONSTRAINT fk_tx_request FOREIGN KEY (request_id) REFERENCES borrow_requests(request_id) ON DELETE CASCADE
                     )""");
         }
     }

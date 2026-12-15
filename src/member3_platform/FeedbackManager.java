@@ -17,6 +17,7 @@ public class FeedbackManager {
 
     public synchronized UserFeedback addFeedbackValidated(String text) throws PlatformException {
         if (text == null || text.trim().isEmpty()) throw new PlatformException("Feedback message cannot be blank.");
+        if (text.trim().length() > 300) throw new PlatformException("Feedback message must be at most 300 characters.");
         UserFeedback fb = new UserFeedback(nextIdCounter++, text);
         feedbackList.add(fb);
         return fb;

@@ -20,6 +20,8 @@ public class AuthManager {
     public synchronized User registerStudent(String username, String password, String fullName) throws PlatformException {
         if (username == null || username.trim().length() < 3) throw new PlatformException("Username must be at least 3 chars.");
         String key = username.trim().toLowerCase();
+        if (key.length() > 60) throw new PlatformException("Username must be at most 60 chars.");
+        if (fullName != null && fullName.trim().length() > 100) throw new PlatformException("Full name must be at most 100 chars.");
         if (users.containsKey(key)) throw new PlatformException("Username '" + key + "' already exists.");
         User user = User.createWithPlainPassword(key, password, fullName, User.Role.STUDENT);
         users.put(key, user);

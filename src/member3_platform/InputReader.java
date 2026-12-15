@@ -20,6 +20,14 @@ public class InputReader {
         }
     }
 
+    public static int readNonNegativeInt(Scanner scanner, String prompt) {
+        while (true) {
+            int val = readInt(scanner, prompt);
+            if (val >= 0) return val;
+            System.out.println("Value cannot be negative.");
+        }
+    }
+
     public static double readDouble(Scanner scanner, String prompt) {
         while (true) {
             System.out.print(prompt);
@@ -46,6 +54,7 @@ public class InputReader {
 
     public static String readString(Scanner scanner, String prompt) {
         System.out.print(prompt);
+        if (!scanner.hasNextLine()) throw new NoSuchElementException("Input stream closed.");
         return scanner.nextLine().trim();
     }
 

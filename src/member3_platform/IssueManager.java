@@ -17,6 +17,7 @@ public class IssueManager {
             throws PlatformException {
         if (type == null) throw new PlatformException("Issue type is required.");
         if (description == null || description.trim().isEmpty()) throw new PlatformException("Issue description cannot be blank.");
+        if (description.trim().length() > 300) throw new PlatformException("Issue description must be at most 300 characters.");
         IssueReport report = new IssueReport(getNextId(), itemId, type, description);
         addReport(report);
         return report;

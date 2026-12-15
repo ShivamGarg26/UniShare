@@ -26,8 +26,11 @@ public class BorrowRequest implements Comparable<BorrowRequest> {
                          LocalDate requestDate, LocalDate dueDate, RequestStatus status, double lateFee) {
         this.requestId = requestId;
         this.itemId = itemId;
-        this.itemTitle = itemTitle;
-        this.borrowerName = (borrowerName == null || borrowerName.trim().isEmpty()) ? "Campus Student" : borrowerName.trim();
+        String cleanTitle = (itemTitle == null || itemTitle.trim().isEmpty()) ? "Item #" + itemId : itemTitle.trim();
+        this.itemTitle = cleanTitle.length() > 150 ? cleanTitle.substring(0, 150) : cleanTitle;
+        String cleanBorrower = (borrowerName == null || borrowerName.trim().isEmpty()) ? "Campus Student" : borrowerName.trim();
+        if (cleanBorrower.length() > 100) throw new IllegalArgumentException("Borrower name must be at most 100 characters.");
+        this.borrowerName = cleanBorrower;
         this.borrowDays = borrowDays;
         this.requestDate = requestDate == null ? LocalDate.now() : requestDate;
         this.dueDate = dueDate == null ? this.requestDate.plusDays(Math.max(1, borrowDays)) : dueDate;

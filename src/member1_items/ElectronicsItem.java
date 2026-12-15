@@ -12,7 +12,7 @@ public class ElectronicsItem extends LendItem {
     public ElectronicsItem(int id, String title, String ownerUsername, double dailyRate, double deposit,
                            String warrantyInfo, ItemStatus status, LocalDate listedDate) {
         super(id, title, ItemCategory.ELECTRONICS, ownerUsername, dailyRate, deposit, status, listedDate);
-        this.warrantyInfo = (warrantyInfo == null || warrantyInfo.trim().isEmpty()) ? "Standard" : warrantyInfo.trim();
+        this.warrantyInfo = normalizeText(warrantyInfo, "Standard", 150, "Warranty info");
     }
 
     public String getWarrantyInfo() { return warrantyInfo; }

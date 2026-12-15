@@ -12,7 +12,7 @@ public class LabEquipmentItem extends DonationItem {
     public LabEquipmentItem(int id, String title, String ownerUsername, String pickupLocation, String labName,
                             ItemStatus status, LocalDate listedDate) {
         super(id, title, ItemCategory.LAB, ownerUsername, pickupLocation, status, listedDate);
-        this.labName = (labName == null || labName.trim().isEmpty()) ? "General Lab" : labName.trim();
+        this.labName = normalizeText(labName, "General Lab", 150, "Lab name");
     }
 
     public String getLabName() { return labName; }

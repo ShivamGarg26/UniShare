@@ -20,6 +20,7 @@ public class ReviewManager {
     public synchronized Review addReviewValidated(int itemId, int rating, String comment) throws PlatformException {
         if (rating < 1 || rating > 5) throw new PlatformException("Rating must be between 1 and 5 stars.");
         if (comment == null || comment.trim().isEmpty()) throw new PlatformException("Review comment cannot be blank.");
+        if (comment.trim().length() > 300) throw new PlatformException("Review comment must be at most 300 characters.");
         Review rev = new Review(itemId, rating, comment);
         addReview(rev);
         return rev;

@@ -15,9 +15,13 @@ public class User {
         if (username == null || username.trim().isEmpty() || passwordHash == null || passwordHash.trim().isEmpty()) {
             throw new IllegalArgumentException("Username and password are required.");
         }
-        this.username = username.trim().toLowerCase();
+        String normalizedUser = username.trim().toLowerCase();
+        String normalizedName = (fullName == null || fullName.trim().isEmpty()) ? normalizedUser : fullName.trim();
+        if (normalizedUser.length() > 60) throw new IllegalArgumentException("Username must be at most 60 characters.");
+        if (normalizedName.length() > 100) throw new IllegalArgumentException("Full name must be at most 100 characters.");
+        this.username = normalizedUser;
         this.passwordHash = passwordHash.trim();
-        this.fullName = (fullName == null || fullName.trim().isEmpty()) ? this.username : fullName.trim();
+        this.fullName = normalizedName;
         this.role = role == null ? Role.STUDENT : role;
     }
 

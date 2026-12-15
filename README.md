@@ -53,13 +53,13 @@ UniShare seeds the 6 default campus items (`CLRS Algorithms Textbook`, `Casio FX
 
 ## 4. Setup, Execution & Tests
 
-### MySQL JDBC Setup (Default Active Mode)
+### MySQL JDBC Setup (Direct Connection in `JdbcConnection.java`)
 1. Place `mysql-connector-j-26.10.0.jar` in `lib/`.
-2. Load `sql/schema.sql` (or `JAVA_SQL/java_sql.sql`) into MySQL:
+2. Load `sql/schema.sql` into MySQL (optional — `JdbcConnection` also auto-creates `unishare_db` and tables):
    ```powershell
    mysql -u root -p < sql/schema.sql
    ```
-3. Copy `config/db.properties.example` to `config/db.properties` and set `db.enabled=true` and your local MySQL credentials.
+3. Set your MySQL `URL`, `USERNAME`, and `PASSWORD` directly at the top of `src/member1_items/JdbcConnection.java`.
 4. Compile and run:
    ```powershell
    New-Item -ItemType Directory -Path bin -Force | Out-Null
@@ -67,7 +67,7 @@ UniShare seeds the 6 default campus items (`CLRS Algorithms Textbook`, `Casio FX
    javac -d bin $files
    java -cp "bin;lib/*" member3_platform.Main
    ```
-   If MySQL is stopped or `db.enabled=false`, `JdbcConnection` catches `SQLException` cleanly and operates via `data/*.csv`.
+   If MySQL is stopped or unreachable, `JdbcConnection` catches `SQLException` cleanly and operates via `data/*.csv`.
 
 ### Automated Test Suite
 ```powershell
@@ -80,4 +80,4 @@ Verifies all 3 member modules, live `JdbcConnection` + `ItemDao` `ResultSetMetaD
 ## 5. Known Limitations
 - Single-terminal CLI session (one logged-in user per process).
 - Borrow durations are tracked at day granularity (`LocalDate`).
-- `mysql-connector-j-*.jar` and local `config/db.properties` are excluded from Git via `.gitignore`.
+- `mysql-connector-j-*.jar` is excluded from Git via `.gitignore`.

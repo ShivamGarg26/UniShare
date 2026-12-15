@@ -18,10 +18,12 @@ public class Review {
         if (itemId <= 0) throw new IllegalArgumentException("Item ID must be positive.");
         if (rating < 1 || rating > 5) throw new IllegalArgumentException("Rating must be 1 to 5 stars.");
         if (comment == null || comment.trim().isEmpty()) throw new IllegalArgumentException("Comment cannot be empty.");
+        String trimmed = comment.trim();
+        if (trimmed.length() > 300) throw new IllegalArgumentException("Comment must be at most 300 characters.");
         this.itemId = itemId;
         this.rating = rating;
-        this.comment = comment.trim();
-        this.createdAt = createdAt == null ? LocalDateTime.now() : createdAt;
+        this.comment = trimmed;
+        this.createdAt = (createdAt == null ? LocalDateTime.now() : createdAt).withNano(0);
     }
 
     public int getItemId() { return itemId; }

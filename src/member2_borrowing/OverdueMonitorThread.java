@@ -31,7 +31,7 @@ public class OverdueMonitorThread implements Runnable {
         }
     }
 
-    public void scanOnce() {
+    public synchronized void scanOnce() {
         List<BorrowRequest> approved = borrowManager.getRequestsByStatus(RequestStatus.APPROVED);
         int currentOverdue = 0;
         for (BorrowRequest req : approved) {

@@ -25,6 +25,10 @@ public class TransactionLedger<T> {
         return records.stream().filter(condition).toList();
     }
 
+    public synchronized void removeIf(Predicate<? super T> condition) {
+        records.removeIf(condition);
+    }
+
     public synchronized void clear() {
         records.clear();
     }

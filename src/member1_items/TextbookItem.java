@@ -12,7 +12,7 @@ public class TextbookItem extends LendItem {
     public TextbookItem(int id, String title, String ownerUsername, double dailyRate, double deposit,
                         String author, ItemStatus status, LocalDate listedDate) {
         super(id, title, ItemCategory.TEXTBOOKS, ownerUsername, dailyRate, deposit, status, listedDate);
-        this.author = (author == null || author.trim().isEmpty()) ? "Unknown" : author.trim();
+        this.author = normalizeText(author, "Unknown", 150, "Author");
     }
 
     public String getAuthor() { return author; }
